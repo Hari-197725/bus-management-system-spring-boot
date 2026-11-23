@@ -13,7 +13,6 @@ import java.util.List;
 public class BusCreateRequest {
     @NotNull
     @Positive
-    @Min(6)
     private Integer busNumber;
 
     @NotBlank

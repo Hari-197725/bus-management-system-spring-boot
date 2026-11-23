@@ -28,12 +28,16 @@ public class FirebaseAuthFilter extends OncePerRequestFilter {
 
     @Override
     protected void doFilterInternal(HttpServletRequest request,
-                                    HttpServletResponse response,
-                                    FilterChain filterChain) throws ServletException, IOException {
+            HttpServletResponse response,
+            FilterChain filterChain) throws ServletException, IOException {
         String authHeader = request.getHeader(HttpHeaders.AUTHORIZATION);
+
+        log.info("Auth header present: {}", StringUtils.hasText(authHeader));
 
         if (StringUtils.hasText(authHeader) && authHeader.startsWith(BEARER_PREFIX)) {
             String token = authHeader.substring(BEARER_PREFIX.length()).trim();
+            log.info("Token length: {}, starts with: {}...", token.length(),
+                    token.substring(0, Math.min(20, token.length())));
             try {
                 FirebaseToken decodedToken = firebaseAuth.verifyIdToken(token);
                 FirebaseUserDetails userDetails = FirebaseUserDetails.builder()
@@ -50,11 +54,14 @@ public class FirebaseAuthFilter extends OncePerRequestFilter {
                 request.setAttribute(CURRENT_USER_ATTRIBUTE, userDetails);
                 request.setAttribute(CURRENT_UID_ATTRIBUTE, userDetails.getUid());
 
-                log.debug("Authenticated Firebase user UID: {}", userDetails.getUid());
+                log.info("✅ Authenticated Firebase user UID: {}, Email: {}", userDetails.getUid(),
+                        userDetails.getEmail());
             } catch (Exception e) {
-                log.warn("Firebase ID Token verification failed: {}", e.getMessage());
+                log.error("❌ Firebase ID Token verification FAILED: {}", e.getMessage(), e);
                 request.setAttribute("firebaseAuthError", e.getMessage());
             }
+        } else {
+            log.warn("⚠️ No Bearer token found in Authorization header");
         }
 
         try {

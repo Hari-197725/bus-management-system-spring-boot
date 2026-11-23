@@ -1,5 +1,6 @@
 package com.project.bus_reservation.config;
 
+import com.google.api.client.http.apache.v2.ApacheHttpTransport;
 import com.google.auth.oauth2.GoogleCredentials;
 import com.google.firebase.FirebaseApp;
 import com.google.firebase.FirebaseOptions;
@@ -25,6 +26,7 @@ public class FirebaseConfig {
 
         FirebaseOptions options = FirebaseOptions.builder()
                 .setCredentials(credentials)
+                .setHttpTransport(new ApacheHttpTransport())
                 .build();
 
         return FirebaseApp.initializeApp(options);

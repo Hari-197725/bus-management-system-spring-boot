@@ -104,6 +104,13 @@
             <version>1.54.0</version>
         </dependency>
 
+        <!-- Apache HTTP client to fix GZIP issue with Firebase token verification -->
+        <dependency>
+            <groupId>com.google.http-client</groupId>
+            <artifactId>google-http-client-apache-v2</artifactId>
+            <version>1.45.3</version>
+        </dependency>
+
     </dependencies>
 
     <build>
