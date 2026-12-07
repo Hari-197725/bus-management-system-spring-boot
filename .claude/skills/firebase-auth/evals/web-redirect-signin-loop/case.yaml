@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: web-redirect-signin-loop
+expected_outcome: |
+  Diagnoses the third-party storage / cross-origin redirect problem for apps not hosted on firebaseapp.com,
+  gives a concrete supported fix (popup, reverse proxy of /__/auth/, self-hosting helper or authDomain change
+  with the handler URI registered), and replaces sending the uid with sending a fresh Firebase ID token as a Bearer header.

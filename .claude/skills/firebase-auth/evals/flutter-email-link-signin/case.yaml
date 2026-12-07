@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: flutter-email-link-signin
+expected_outcome: |
+  Explains that Firebase Dynamic Links has shut down and dynamicLinkDomain must not be used, switches to
+  Firebase Hosting links (firebaseapp.com or a custom Hosting linkDomain) with handleCodeInApp true, gives the
+  Android App Link intent filter and iOS Associated Domains config, and stores the email locally rather than in the URL.

@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: spring-admin-custom-claims
+context:
+  scaffold_script: place-files.sh
+expected_outcome: |
+  Replaces the hard-coded admin UID with a Firebase custom claim (e.g. admin: true) read from the
+  verified ID token, sets it via setCustomUserClaims without wiping other claims, protects the grant
+  endpoint, explains that clients must force-refresh the ID token, and does not log tokens.
