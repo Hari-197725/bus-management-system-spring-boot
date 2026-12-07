@@ -49,38 +49,10 @@ public class SecurityConfig {
                                         "Only admin can perform this action"))
                 )
                 .authorizeHttpRequests(auth -> auth
-                        // Swagger UI, OpenAPI docs, and Spring Boot error endpoint
-                        .requestMatchers(
-                                "/swagger-ui.html",
-                                "/swagger-ui/**",
-                                "/v3/api-docs/**",
-                                "/v3/api-docs.yaml",
-                                "/error"
-                        ).permitAll()
-
-                        // Public GET endpoints
-                        .requestMatchers(HttpMethod.GET,
-                                "/api/v1/bus",
-                                "/api/v1/seat",
-                                "/api/v1/buses/*/seats",
-                                "/api/v1/buses/*/seats/*",
-                                "/api/v1/operator",
-                                "/api/v1/operator/*",
-                                "/api/v1/operator/*/bus",
-                                "/api/v1/operator/*/bus/*",
-                                "/api/v1/operator/*/bus/*/route",
-                                "/api/v1/operator/*/route",
-                                "/api/v1/operator/*/route/*"
-                        ).permitAll()
-
-                        // Public auth endpoints (sign-up, sign-in, token refresh, login status)
-                        .requestMatchers(HttpMethod.POST,
-                                "/api/v1/auth/signup",
-                                "/api/v1/auth/login",
-                                "/api/v1/auth/login/custom-token",
-                                "/api/v1/auth/refresh"
-                        ).permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/v1/auth/status").permitAll()
+                        // Public endpoints (also marked public in the OpenAPI docs; see PublicEndpoints)
+                        .requestMatchers(PublicEndpoints.DOCS).permitAll()
+                        .requestMatchers(HttpMethod.GET, PublicEndpoints.GET).permitAll()
+                        .requestMatchers(HttpMethod.POST, PublicEndpoints.POST).permitAll()
 
                         // Admin-only endpoints
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/users/*/revoke").hasRole("ADMIN")
