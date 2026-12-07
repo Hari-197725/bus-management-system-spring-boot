@@ -8,14 +8,10 @@ import lombok.Getter;
 @Getter
 @Schema(description = "Standard error response returned when an API request fails")
 public class ErrorResponse {
-<<<<<<< Updated upstream
 
     @Schema(description = "Application-specific error code")
     private String Code;
 
     @Schema(description = "Detailed error message describing what went wrong")
-=======
-    private ErrorCode Code;
->>>>>>> Stashed changes
     private String message;
 }
