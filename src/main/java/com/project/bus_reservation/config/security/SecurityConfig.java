@@ -73,7 +73,16 @@ public class SecurityConfig {
                                 "/api/v1/operator/*/route/*"
                         ).permitAll()
 
+                        // Public auth endpoints (sign-in, token refresh, login status)
+                        .requestMatchers(HttpMethod.POST,
+                                "/api/v1/auth/login",
+                                "/api/v1/auth/login/custom-token",
+                                "/api/v1/auth/refresh"
+                        ).permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/auth/status").permitAll()
+
                         // Admin-only endpoints
+                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/users/*/revoke").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST,
                                 "/api/v1/operator",
                                 "/api/v1/operator/*/bus",

@@ -5,6 +5,8 @@ import com.project.bus_reservation.exception.custom.ConflictException;
 import com.project.bus_reservation.exception.custom.ForbiddenException;
 import com.project.bus_reservation.exception.response.ErrorResponse;
 import com.project.bus_reservation.exception.custom.NotFoundException;
+import com.project.bus_reservation.exception.custom.UnauthorizedException;
+import com.project.bus_reservation.exception.handler.UnauthorizedExceptionHandler;
 import com.project.bus_reservation.exception.handler.BadRequestExceptionHandler;
 import com.project.bus_reservation.exception.handler.ConflictExceptionHandler;
 import com.project.bus_reservation.exception.handler.ExceptionHandlerStrategy;
@@ -26,6 +28,7 @@ public class ExceptionResponseBuilder {
         strategies.put(BadRequestException.class, new BadRequestExceptionHandler());
         strategies.put(ConflictException.class, new ConflictExceptionHandler());
         strategies.put(ForbiddenException.class, new ForbiddenExceptionHandler());
+        strategies.put(UnauthorizedException.class, new UnauthorizedExceptionHandler());
         strategies.put(MethodArgumentNotValidException.class, new MethodArgumentNotValidExceptionHandler());
     }
 
