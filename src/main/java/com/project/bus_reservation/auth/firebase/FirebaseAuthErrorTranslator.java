@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.google.firebase.auth.AuthErrorCode;
 import com.google.firebase.auth.FirebaseAuthException;
 import com.project.bus_reservation.exception.custom.BadRequestException;
+import com.project.bus_reservation.exception.custom.ConflictException;
 import com.project.bus_reservation.exception.custom.ForbiddenException;
 import com.project.bus_reservation.exception.custom.NotFoundException;
 import com.project.bus_reservation.exception.custom.UnauthorizedException;
@@ -33,9 +34,40 @@ class FirebaseAuthErrorTranslator {
         this.objectMapper = objectMapper;
     }
 
+    /**
+     * Maps an accounts:signUp error. Unlike sign-in, sign-up reports specific problems (taken email,
+     * weak password) because the user has to fix them; anything else falls back to {@link #fromRestError}.
+     */
+    RuntimeException fromSignUpError(RestClientResponseException e) {
+        FirebaseError error = parse(e.getResponseBodyAsString());
+        return switch (error.code()) {
+            case "EMAIL_EXISTS" -> new ConflictException(ErrorCode.EMAIL_ALREADY_EXISTS,
+                    "An account with this email already exists");
+            case "WEAK_PASSWORD", "PASSWORD_DOES_NOT_MEET_REQUIREMENTS" -> new BadRequestException(
+                    ErrorCode.WEAK_PASSWORD,
+                    error.detail() != null ? error.detail() : "Password does not meet the password policy");
+            case "INVALID_EMAIL", "MISSING_EMAIL" -> new BadRequestException(ErrorCode.INVALID_REQUEST,
+                    "Email address is invalid");
+            case "MISSING_PASSWORD" -> new BadRequestException(ErrorCode.INVALID_REQUEST, "Password is required");
+            case "ADMIN_ONLY_OPERATION" -> new ForbiddenException(ErrorCode.ACCESS_DENIED,
+                    "Self sign-up is disabled for this project");
+            default -> fromRestError(e);
+        };
+    }
+
+    /** Maps an accounts:sendOobCode (VERIFY_EMAIL) error. */
+    RuntimeException fromSendEmailVerificationError(RestClientResponseException e) {
+        return switch (parse(e.getResponseBodyAsString()).code()) {
+            case "INVALID_ID_TOKEN", "TOKEN_EXPIRED", "USER_NOT_FOUND", "CREDENTIAL_TOO_OLD_LOGIN_AGAIN" ->
+                    new UnauthorizedException(ErrorCode.UNAUTHORIZED,
+                            "Your session is invalid or expired. Please sign in again");
+            default -> fromRestError(e);
+        };
+    }
+
     /** Maps a REST error body ({"error":{"message":"CODE : detail"}}) to an application exception. */
     RuntimeException fromRestError(RestClientResponseException e) {
-        String code = extractCode(e.getResponseBodyAsString());
+        String code = parse(e.getResponseBodyAsString()).code();
         if (INVALID_CREDENTIAL_CODES.contains(code)) {
             // One generic message for all credential failures, so callers can't probe which emails exist.
             return new UnauthorizedException(ErrorCode.INVALID_CREDENTIALS, "Invalid email or password");
@@ -67,20 +99,25 @@ class FirebaseAuthErrorTranslator {
         return new IllegalStateException("Firebase auth operation failed: " + code, e);
     }
 
-    private String extractCode(String body) {
+    /** Splits "CODE : detail" (e.g. "WEAK_PASSWORD : Password should be at least 6 characters"). */
+    private FirebaseError parse(String body) {
         try {
             ErrorBody parsed = objectMapper.readValue(body, ErrorBody.class);
             if (parsed != null && parsed.error() != null && parsed.error().message() != null) {
-                // Messages may carry detail after the code, e.g. "TOO_MANY_ATTEMPTS_TRY_LATER : Access ..."
-                return parsed.error().message().split(":")[0].trim();
+                String[] parts = parsed.error().message().split(":", 2);
+                String detail = parts.length > 1 && !parts[1].isBlank() ? parts[1].trim() : null;
+                return new FirebaseError(parts[0].trim(), detail);
             }
         } catch (RuntimeException ignored) {
             // Non-JSON body; fall through.
         }
-        return "UNKNOWN";
+        return new FirebaseError("UNKNOWN", null);
     }
 
     // ---- Firebase REST error payload (private to this translator) ------------------------------
+
+    private record FirebaseError(String code, String detail) {
+    }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     private record ErrorBody(ErrorDetail error) {

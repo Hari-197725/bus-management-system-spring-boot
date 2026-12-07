@@ -1,6 +1,7 @@
 package com.project.bus_reservation.auth.firebase;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.MediaType;
@@ -9,6 +10,8 @@ import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
+
+import java.util.function.Function;
 
 /**
  * Internal: calls Firebase's Identity Toolkit and Secure Token REST APIs.
@@ -27,16 +30,27 @@ class FirebaseRestAuthClient {
         this.errorTranslator = errorTranslator;
     }
 
+    /** Creates an email/password account; Firebase also signs the new user in and returns tokens. */
+    FirebaseSession signUp(String email, String password, String displayName) {
+        SignInResponse response = postJson("/accounts:signUp",
+                new SignUpRequest(email, password, displayName, true),
+                errorTranslator::fromSignUpError);
+        log.debug("Firebase sign-up succeeded for uid {}", response.localId());
+        return response.toSession();
+    }
+
     FirebaseSession signInWithPassword(String email, String password) {
         SignInResponse response = postJson("/accounts:signInWithPassword",
-                new PasswordSignInRequest(email, password, true));
+                new PasswordSignInRequest(email, password, true),
+                errorTranslator::fromRestError);
         log.debug("Firebase password sign-in succeeded for uid {}", response.localId());
         return response.toSession();
     }
 
     FirebaseSession signInWithCustomToken(String customToken) {
         SignInResponse response = postJson("/accounts:signInWithCustomToken",
-                new CustomTokenSignInRequest(customToken, true));
+                new CustomTokenSignInRequest(customToken, true),
+                errorTranslator::fromRestError);
         log.debug("Firebase custom-token sign-in succeeded for uid {}", response.localId());
         return response.toSession();
     }
@@ -63,21 +77,42 @@ class FirebaseRestAuthClient {
         }
     }
 
-    private SignInResponse postJson(String path, Object body) {
+    /**
+     * Asks Firebase to email the user a verification link, using the project's email template.
+     *
+     * @param idToken the user's current Firebase ID token
+     * @return the address the email was sent to
+     */
+    String sendEmailVerification(String idToken) {
+        OobCodeResponse response = postJson("/accounts:sendOobCode",
+                new SendOobCodeRequest("VERIFY_EMAIL", idToken),
+                OobCodeResponse.class,
+                errorTranslator::fromSendEmailVerificationError);
+        log.debug("Firebase verification email requested");
+        return response.email();
+    }
+
+    private SignInResponse postJson(String path, Object body,
+                                    Function<RestClientResponseException, RuntimeException> errorMapper) {
+        return postJson(path, body, SignInResponse.class, errorMapper);
+    }
+
+    private <T> T postJson(String path, Object body, Class<T> responseType,
+                           Function<RestClientResponseException, RuntimeException> errorMapper) {
         String apiKey = config.requireWebApiKey();
         try {
-            SignInResponse response = restClient.post()
+            T response = restClient.post()
                     .uri(config.identityToolkitUrl() + path + "?key={key}", apiKey)
                     .contentType(MediaType.APPLICATION_JSON)
                     .body(body)
                     .retrieve()
-                    .body(SignInResponse.class);
+                    .body(responseType);
             if (response == null) {
-                throw new IllegalStateException("Firebase sign-in returned an empty response");
+                throw new IllegalStateException("Firebase auth request returned an empty response");
             }
             return response;
         } catch (RestClientResponseException e) {
-            throw errorTranslator.fromRestError(e);
+            throw errorMapper.apply(e);
         }
     }
 
@@ -91,10 +126,22 @@ class FirebaseRestAuthClient {
 
     // ---- REST payloads (private to this client) -------------------------------------------------
 
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private record SignUpRequest(String email, String password, String displayName, boolean returnSecureToken) {
+    }
+
     private record PasswordSignInRequest(String email, String password, boolean returnSecureToken) {
     }
 
     private record CustomTokenSignInRequest(String token, boolean returnSecureToken) {
+    }
+
+    private record SendOobCodeRequest(String requestType, String idToken) {
+    }
+
+    /** accounts:sendOobCode response. */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    private record OobCodeResponse(String email) {
     }
 
     /** accounts:signInWithPassword and accounts:signInWithCustomToken response (camelCase). */

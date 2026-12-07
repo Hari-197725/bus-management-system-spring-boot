@@ -3,14 +3,18 @@ package com.project.bus_reservation.auth.controller;
 import com.project.bus_reservation.auth.dto.request.CustomTokenLoginRequest;
 import com.project.bus_reservation.auth.dto.request.LoginRequest;
 import com.project.bus_reservation.auth.dto.request.RefreshTokenRequest;
+import com.project.bus_reservation.auth.dto.request.SignUpRequest;
 import com.project.bus_reservation.auth.dto.response.AuthStatusResponse;
 import com.project.bus_reservation.auth.dto.response.AuthTokenResponse;
 import com.project.bus_reservation.auth.dto.response.CurrentUserResponse;
 import com.project.bus_reservation.auth.dto.response.RevokeTokensResponse;
+import com.project.bus_reservation.auth.dto.response.VerificationEmailResponse;
 import com.project.bus_reservation.config.security.CurrentUser;
+import com.project.bus_reservation.config.security.FirebaseAuthFilter;
 import com.project.bus_reservation.config.security.FirebaseUserDetails;
 import com.project.bus_reservation.exception.response.ErrorResponse;
 import com.project.bus_reservation.auth.firebase.FBUserManagement;
+import com.project.bus_reservation.auth.firebase.FBUserManagement.SignUpResult;
 import com.project.bus_reservation.auth.firebase.FirebaseSession;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -21,11 +25,14 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -50,6 +57,18 @@ import org.springframework.web.bind.annotation.RestController;
 public class AuthController {
 
     private final FBUserManagement fbUserManagement;
+
+    @Operation(summary = "Sign up with email and password",
+            description = "Creates a Firebase account, signs the new user in and emails them a verification link. Use the returned idToken to create the app profile with POST /api/v1/user.")
+    @ApiResponse(responseCode = "201", description = "Account created and signed in", content = @Content(mediaType = "application/json", schema = @Schema(implementation = AuthTokenResponse.class)))
+    @ApiResponse(responseCode = "409", description = "Conflict - An account with this email already exists", content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class)))
+    @PostMapping("/signup")
+    public ResponseEntity<AuthTokenResponse> signUp(@Valid @RequestBody SignUpRequest request) {
+        SignUpResult result = fbUserManagement.signUp(request.getEmail(), request.getPassword(), request.getDisplayName());
+        AuthTokenResponse response = toTokenResponse(result.session());
+        response.setVerificationEmailSent(result.verificationEmailSent());
+        return ResponseEntity.status(HttpStatus.CREATED).body(response);
+    }
 
     @Operation(summary = "Sign in with email and password",
             description = "Returns a Firebase ID token (about 1 hour) and a refresh token. Errors are deliberately generic to avoid revealing which emails are registered.")
@@ -102,6 +121,21 @@ public class AuthController {
                 currentUser.isEmailVerified()));
     }
 
+    @Operation(summary = "Send a verification email",
+            description = "Emails the signed-in user a link to verify their address, using the Firebase email template. "
+                    + "After clicking it, call /refresh (or getIdToken(true) in the app) so emailVerified becomes true.")
+    @ApiResponse(responseCode = "202", description = "Verification email sent", content = @Content(mediaType = "application/json", schema = @Schema(implementation = VerificationEmailResponse.class)))
+    @ApiResponse(responseCode = "409", description = "Conflict - Email is already verified", content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class)))
+    @PostMapping("/verify-email")
+    public ResponseEntity<VerificationEmailResponse> sendVerificationEmail(
+            @Parameter(hidden = true) @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization) {
+        // The filter has already verified this token; Firebase needs it to identify the user.
+        String idToken = authorization.substring(FirebaseAuthFilter.BEARER_PREFIX.length()).trim();
+        String email = fbUserManagement.sendEmailVerification(idToken);
+        return ResponseEntity.status(HttpStatus.ACCEPTED).body(new VerificationEmailResponse(email,
+                "Verification email sent. Refresh your token after clicking the link."));
+    }
+
     @Operation(summary = "Sign out everywhere",
             description = "Revokes all of the caller's refresh tokens, so no device can get a new ID token. ID tokens already issued stay valid until they expire (up to 1 hour). The client should also call signOut() in its Firebase SDK.")
     @ApiResponse(responseCode = "204", description = "Signed out")
@@ -128,6 +162,7 @@ public class AuthController {
                 session.expiresInSeconds(),
                 "Bearer",
                 session.uid(),
-                session.email());
+                session.email(),
+                null);
     }
 }

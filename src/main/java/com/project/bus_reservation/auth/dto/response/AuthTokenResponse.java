@@ -1,5 +1,6 @@
 package com.project.bus_reservation.auth.dto.response;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -30,4 +31,8 @@ public class AuthTokenResponse {
 
     @Schema(description = "User email (absent on refresh responses)")
     private String email;
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    @Schema(description = "Sign-up only: whether the verification email was sent. If false, call POST /api/v1/auth/verify-email to retry.")
+    private Boolean verificationEmailSent;
 }

@@ -1,8 +1,11 @@
 package com.project.bus_reservation.auth.firebase;
 
 import com.project.bus_reservation.config.security.FirebaseUserDetails;
+import com.project.bus_reservation.exception.custom.BadRequestException;
+import com.project.bus_reservation.exception.custom.ConflictException;
 import com.project.bus_reservation.exception.custom.UnauthorizedException;
 import com.project.bus_reservation.exception.enums.ErrorCode;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.util.Map;
@@ -23,6 +26,7 @@ import java.util.Optional;
  * stay valid until they expire (up to 1 hour) unless verified with {@code verifyIdToken(token, true)}.
  * Mobile and web apps should normally sign in with the Firebase client SDK instead.
  */
+@Slf4j
 @Service
 public class FBUserManagement {
 
@@ -46,6 +50,55 @@ public class FBUserManagement {
     /** True if the current request carried a valid Firebase ID token. */
     public boolean isUserLoggedIn() {
         return currentFirebaseUser.isLoggedIn();
+    }
+
+    /**
+     * Creates a Firebase email/password account, signs the new user in, and emails them a
+     * verification link. This creates the Firebase identity only; the app's user profile is still
+     * created via {@code POST /api/v1/user} using the returned ID token.
+     *
+     * <p>If the verification email cannot be sent (for example the daily email quota is used up),
+     * sign-up still succeeds because the account already exists; {@link SignUpResult#verificationEmailSent()}
+     * is then false and the client can retry with {@link #sendEmailVerification}.
+     *
+     * @param displayName optional; may be null
+     */
+    public SignUpResult signUp(String email, String password, String displayName) {
+        FirebaseSession session = restAuthClient.signUp(email, password, displayName);
+        boolean emailSent;
+        try {
+            restAuthClient.sendEmailVerification(session.idToken());
+            emailSent = true;
+        } catch (RuntimeException e) {
+            log.warn("Sign-up succeeded but the verification email failed for uid {}: {}",
+                    session.uid(), e.getMessage());
+            emailSent = false;
+        }
+        return new SignUpResult(session, emailSent);
+    }
+
+    /** Result of {@link #signUp}: the new user's tokens and whether the verification email went out. */
+    public record SignUpResult(FirebaseSession session, boolean verificationEmailSent) {
+    }
+
+    /**
+     * Emails the current user a verification link (Firebase sends it using the console template).
+     * After the user clicks it, {@code email_verified} becomes true in the next ID token issued,
+     * so the client should refresh its token.
+     *
+     * @param idToken the caller's current Firebase ID token (from the Authorization header)
+     * @return the address the email was sent to
+     */
+    public String sendEmailVerification(String idToken) {
+        FirebaseUserDetails user = currentFirebaseUser.get().orElseThrow(() ->
+                new UnauthorizedException(ErrorCode.UNAUTHORIZED, "No user is signed in"));
+        if (user.getEmail() == null || user.getEmail().isBlank()) {
+            throw new BadRequestException(ErrorCode.INVALID_REQUEST, "This account has no email address to verify");
+        }
+        if (user.isEmailVerified()) {
+            throw new ConflictException(ErrorCode.EMAIL_ALREADY_VERIFIED, "Email address is already verified");
+        }
+        return restAuthClient.sendEmailVerification(idToken);
     }
 
     /** Signs in with email and password and returns an ID token plus a refresh token. */

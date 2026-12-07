@@ -73,8 +73,9 @@ public class SecurityConfig {
                                 "/api/v1/operator/*/route/*"
                         ).permitAll()
 
-                        // Public auth endpoints (sign-in, token refresh, login status)
+                        // Public auth endpoints (sign-up, sign-in, token refresh, login status)
                         .requestMatchers(HttpMethod.POST,
+                                "/api/v1/auth/signup",
                                 "/api/v1/auth/login",
                                 "/api/v1/auth/login/custom-token",
                                 "/api/v1/auth/refresh"
