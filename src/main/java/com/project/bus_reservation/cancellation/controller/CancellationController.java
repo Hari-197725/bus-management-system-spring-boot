@@ -43,9 +43,6 @@ public class CancellationController {
                         @Parameter(description = "Unique identifier of the user") @PathVariable String userId,
                         @Parameter(description = "Unique identifier of the booking to cancel") @PathVariable String bookingId,
                         @Valid @RequestBody CancellationRequest cancellationRequest) {
-                if (currentUser == null) {
-                        return new ResponseEntity<>(HttpStatus.UNAUTHORIZED);
-                }
                 if (!currentUser.getUid().equals(userId)) {
                         throw new ForbiddenException(ErrorCode.ACCESS_DENIED,
                                         "You are not allowed to cancel another user's booking");

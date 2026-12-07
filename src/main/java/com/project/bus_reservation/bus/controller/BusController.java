@@ -36,7 +36,6 @@ import java.util.List;
                 @ApiResponse(responseCode = "500", description = "Internal Server Error - Unexpected server issue", content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class)))
 })
 public class BusController {
-
         @Autowired
         BusService busService;
 

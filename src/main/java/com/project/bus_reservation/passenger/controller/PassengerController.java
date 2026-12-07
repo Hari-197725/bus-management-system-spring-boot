@@ -46,9 +46,6 @@ public class PassengerController {
                         @Parameter(hidden = true) @CurrentUser FirebaseUserDetails currentUser,
                         @Parameter(description = "Unique identifier of the user") @PathVariable String userId,
                         @Valid @RequestBody PassengerCreateRequest passengerCreateRequest) {
-                if (currentUser == null) {
-                        return new ResponseEntity<>(HttpStatus.UNAUTHORIZED);
-                }
                 if (!currentUser.getUid().equals(userId)) {
                         throw new ForbiddenException(ErrorCode.ACCESS_DENIED,
                                         "You are not allowed to register passengers for another user");
@@ -63,9 +60,6 @@ public class PassengerController {
         public ResponseEntity<List<PassengerResponse>> getAllPassengerByUserId(
                         @Parameter(hidden = true) @CurrentUser FirebaseUserDetails currentUser,
                         @Parameter(description = "Unique identifier of the user") @PathVariable String userId) {
-                if (currentUser == null) {
-                        return new ResponseEntity<>(HttpStatus.UNAUTHORIZED);
-                }
                 if (!currentUser.getUid().equals(userId)) {
                         throw new ForbiddenException(ErrorCode.ACCESS_DENIED,
                                         "You are not allowed to view another user's passengers");

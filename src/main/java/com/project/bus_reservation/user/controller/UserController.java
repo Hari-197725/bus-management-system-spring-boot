@@ -49,9 +49,6 @@ public class UserController {
     public ResponseEntity<Void> createUsers(
             @Parameter(hidden = true) @CurrentUser FirebaseUserDetails currentUser,
             @Valid @RequestBody UserCreateRequest userCreateRequest) {
-        if (currentUser == null) {
-            return new ResponseEntity<>(HttpStatus.UNAUTHORIZED);
-        }
         userService.createUsers(currentUser.getUid(), userCreateRequest);
         return new ResponseEntity<>(HttpStatus.CREATED);
     }
@@ -72,9 +69,6 @@ public class UserController {
     public ResponseEntity<UserResponse> getUserById(
             @Parameter(hidden = true) @CurrentUser FirebaseUserDetails currentUser,
             @Parameter(description = "Unique identifier of the user") @PathVariable String userId) {
-        if (currentUser == null) {
-            return new ResponseEntity<>(HttpStatus.UNAUTHORIZED);
-        }
         if (!currentUser.getUid().equals(userId)) {
             throw new ForbiddenException(ErrorCode.ACCESS_DENIED,
                     "You are not allowed to access another user's profile");
@@ -89,9 +83,6 @@ public class UserController {
             @Parameter(hidden = true) @CurrentUser FirebaseUserDetails currentUser,
             @Parameter(description = "Unique identifier of the user to update") @PathVariable String userId,
             @Valid @RequestBody UserUpdateRequest userUpdateRequest) {
-        if (currentUser == null) {
-            return new ResponseEntity<>(HttpStatus.UNAUTHORIZED);
-        }
         userService.updateUserById(currentUser.getUid(), userId, userUpdateRequest);
         return new ResponseEntity<>(HttpStatus.NO_CONTENT);
     }

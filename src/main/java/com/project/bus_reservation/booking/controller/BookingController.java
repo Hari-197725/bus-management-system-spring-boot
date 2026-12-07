@@ -46,9 +46,6 @@ public class BookingController {
                         @Parameter(hidden = true) @CurrentUser FirebaseUserDetails currentUser,
                         @Parameter(description = "Unique identifier of the user") @PathVariable String userId,
                         @Valid @RequestBody BookingCreateRequest bookingCreateRequest) {
-                if (currentUser == null) {
-                        return new ResponseEntity<>(HttpStatus.UNAUTHORIZED);
-                }
                 if (!currentUser.getUid().equals(userId)) {
                         throw new ForbiddenException(ErrorCode.ACCESS_DENIED,
                                         "You are not allowed to create a booking for another user");
@@ -63,9 +60,6 @@ public class BookingController {
         public ResponseEntity<List<BookingResponse>> getAllBookings(
                         @Parameter(hidden = true) @CurrentUser FirebaseUserDetails currentUser,
                         @Parameter(description = "Unique identifier of the user") @PathVariable String userId) {
-                if (currentUser == null) {
-                        return new ResponseEntity<>(HttpStatus.UNAUTHORIZED);
-                }
                 if (!currentUser.getUid().equals(userId)) {
                         throw new ForbiddenException(ErrorCode.ACCESS_DENIED,
                                         "You are not allowed to view bookings for another user");
@@ -80,9 +74,6 @@ public class BookingController {
                         @Parameter(hidden = true) @CurrentUser FirebaseUserDetails currentUser,
                         @Parameter(description = "Unique identifier of the user") @PathVariable String userId,
                         @Parameter(description = "Unique identifier of the booking") @PathVariable String bookingId) {
-                if (currentUser == null) {
-                        return new ResponseEntity<>(HttpStatus.UNAUTHORIZED);
-                }
                 if (!currentUser.getUid().equals(userId)) {
                         throw new ForbiddenException(ErrorCode.ACCESS_DENIED,
                                         "You are not allowed to view another user's booking");

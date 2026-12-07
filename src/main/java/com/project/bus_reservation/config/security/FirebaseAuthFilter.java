@@ -9,11 +9,18 @@ import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpHeaders;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
 
 @Slf4j
 @Component
@@ -21,10 +28,12 @@ import java.io.IOException;
 public class FirebaseAuthFilter extends OncePerRequestFilter {
 
     private final FirebaseAuth firebaseAuth;
+    private final AdminGuard adminGuard;
 
     public static final String BEARER_PREFIX = "Bearer ";
     public static final String CURRENT_USER_ATTRIBUTE = "firebaseCurrentUser";
     public static final String CURRENT_UID_ATTRIBUTE = "firebaseUid";
+    public static final String AUTH_ERROR_ATTRIBUTE = "firebaseAuthError";
 
     @Override
     protected void doFilterInternal(HttpServletRequest request,
@@ -32,11 +41,11 @@ public class FirebaseAuthFilter extends OncePerRequestFilter {
             FilterChain filterChain) throws ServletException, IOException {
         String authHeader = request.getHeader(HttpHeaders.AUTHORIZATION);
 
-        log.info("Auth header present: {}", StringUtils.hasText(authHeader));
+        log.debug("Auth header present: {}", StringUtils.hasText(authHeader));
 
         if (StringUtils.hasText(authHeader) && authHeader.startsWith(BEARER_PREFIX)) {
             String token = authHeader.substring(BEARER_PREFIX.length()).trim();
-            log.info("Token length: {}, starts with: {}...", token.length(),
+            log.debug("Token length: {}, starts with: {}...", token.length(),
                     token.substring(0, Math.min(20, token.length())));
             try {
                 FirebaseToken decodedToken = firebaseAuth.verifyIdToken(token);
@@ -50,6 +59,17 @@ public class FirebaseAuthFilter extends OncePerRequestFilter {
                         .claims(decodedToken.getClaims())
                         .build();
 
+                List<GrantedAuthority> authorities = new ArrayList<>();
+                authorities.add(new SimpleGrantedAuthority("ROLE_USER"));
+                if (adminGuard.isAdmin(userDetails)) {
+                    authorities.add(new SimpleGrantedAuthority("ROLE_ADMIN"));
+                }
+
+                UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
+                        userDetails, null, authorities);
+                authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
+
+                SecurityContextHolder.getContext().setAuthentication(authentication);
                 FirebaseUserContext.setCurrentUser(userDetails);
                 request.setAttribute(CURRENT_USER_ATTRIBUTE, userDetails);
                 request.setAttribute(CURRENT_UID_ATTRIBUTE, userDetails.getUid());
@@ -58,15 +78,18 @@ public class FirebaseAuthFilter extends OncePerRequestFilter {
                         userDetails.getEmail());
             } catch (Exception e) {
                 log.error("❌ Firebase ID Token verification FAILED: {}", e.getMessage(), e);
-                request.setAttribute("firebaseAuthError", e.getMessage());
+                SecurityContextHolder.clearContext();
+                FirebaseUserContext.clear();
+                request.setAttribute(AUTH_ERROR_ATTRIBUTE, e.getMessage());
             }
         } else {
-            log.warn("⚠️ No Bearer token found in Authorization header");
+            log.debug("⚠️ No Bearer token found in Authorization header");
         }
 
         try {
             filterChain.doFilter(request, response);
         } finally {
+            SecurityContextHolder.clearContext();
             FirebaseUserContext.clear();
         }
     }
