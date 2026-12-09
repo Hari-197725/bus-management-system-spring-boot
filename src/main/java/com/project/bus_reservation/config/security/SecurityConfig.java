@@ -55,7 +55,10 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, PublicEndpoints.POST).permitAll()
 
                         // Admin-only endpoints
-                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/users/*/revoke").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.POST,
+                                "/api/v1/auth/users/*/revoke",
+                                "/api/v1/auth/users/*/custom-token"
+                        ).hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST,
                                 "/api/v1/operator",
                                 "/api/v1/operator/*/bus",

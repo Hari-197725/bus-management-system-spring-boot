@@ -37,7 +37,8 @@ public final class PublicEndpoints {
             "/api/v1/auth/signup",
             "/api/v1/auth/login",
             "/api/v1/auth/login/custom-token",
-            "/api/v1/auth/refresh"
+            "/api/v1/auth/refresh",
+            "/api/v1/auth/forgot-password"
     };
 
     private PublicEndpoints() {

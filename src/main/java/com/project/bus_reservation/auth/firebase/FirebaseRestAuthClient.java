@@ -92,6 +92,18 @@ class FirebaseRestAuthClient {
         return response.email();
     }
 
+    /**
+     * Asks Firebase to email a password reset link, using the project's email template. The link
+     * opens Firebase's hosted page (or the project's custom action URL), where the new password is set.
+     */
+    void sendPasswordResetEmail(String email) {
+        postJson("/accounts:sendOobCode",
+                new PasswordResetOobCodeRequest("PASSWORD_RESET", email),
+                OobCodeResponse.class,
+                errorTranslator::fromSendPasswordResetError);
+        log.debug("Firebase password reset email requested");
+    }
+
     private SignInResponse postJson(String path, Object body,
                                     Function<RestClientResponseException, RuntimeException> errorMapper) {
         return postJson(path, body, SignInResponse.class, errorMapper);
@@ -137,6 +149,9 @@ class FirebaseRestAuthClient {
     }
 
     private record SendOobCodeRequest(String requestType, String idToken) {
+    }
+
+    private record PasswordResetOobCodeRequest(String requestType, String email) {
     }
 
     /** accounts:sendOobCode response. */

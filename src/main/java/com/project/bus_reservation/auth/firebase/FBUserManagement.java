@@ -3,6 +3,7 @@ package com.project.bus_reservation.auth.firebase;
 import com.project.bus_reservation.config.security.FirebaseUserDetails;
 import com.project.bus_reservation.exception.custom.BadRequestException;
 import com.project.bus_reservation.exception.custom.ConflictException;
+import com.project.bus_reservation.exception.custom.NotFoundException;
 import com.project.bus_reservation.exception.custom.UnauthorizedException;
 import com.project.bus_reservation.exception.enums.ErrorCode;
 import lombok.extern.slf4j.Slf4j;
@@ -104,6 +105,18 @@ public class FBUserManagement {
     /** Signs in with email and password and returns an ID token plus a refresh token. */
     public FirebaseSession signIn(String email, String password) {
         return restAuthClient.signInWithPassword(email, password);
+    }
+
+    /**
+     * Emails a password reset link to {@code email}. Completes normally even when no active account
+     * uses that address, so callers cannot tell which emails are registered.
+     */
+    public void sendPasswordResetEmail(String email) {
+        try {
+            restAuthClient.sendPasswordResetEmail(email);
+        } catch (NotFoundException e) {
+            log.debug("Password reset requested for an unknown or disabled account");
+        }
     }
 
     /** Exchanges a custom token (see {@link #generateCustomToken}) for an ID token and refresh token. */

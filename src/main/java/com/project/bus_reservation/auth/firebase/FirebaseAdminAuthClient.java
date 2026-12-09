@@ -20,11 +20,18 @@ class FirebaseAdminAuthClient {
         this.errorTranslator = errorTranslator;
     }
 
+    /**
+     * Mints a custom token for an existing user. Firebase would mint one for any uid, and signing in
+     * with it creates that user, so the uid is looked up first (USER_NOT_FOUND becomes a 404).
+     */
     String createCustomToken(String uid, Map<String, Object> claims) {
         try {
-            return claims == null || claims.isEmpty()
+            firebaseAuth.getUser(uid);
+            String token = claims == null || claims.isEmpty()
                     ? firebaseAuth.createCustomToken(uid)
                     : firebaseAuth.createCustomToken(uid, claims);
+            log.info("Minted custom token for uid {}", uid);
+            return token;
         } catch (FirebaseAuthException e) {
             throw errorTranslator.fromAdminError(e, uid);
         }

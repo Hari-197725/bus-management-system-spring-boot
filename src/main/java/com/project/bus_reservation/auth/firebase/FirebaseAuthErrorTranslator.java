@@ -65,6 +65,22 @@ class FirebaseAuthErrorTranslator {
         };
     }
 
+    /**
+     * Maps an accounts:sendOobCode (PASSWORD_RESET) error. Unknown and disabled accounts become a
+     * {@link NotFoundException}, which the caller hides, so the API never reveals which emails exist.
+     */
+    RuntimeException fromSendPasswordResetError(RestClientResponseException e) {
+        return switch (parse(e.getResponseBodyAsString()).code()) {
+            case "EMAIL_NOT_FOUND", "USER_NOT_FOUND", "USER_DISABLED" ->
+                    new NotFoundException(ErrorCode.USER_NOT_FOUND, "No active account for this email");
+            case "INVALID_EMAIL", "MISSING_EMAIL" -> new BadRequestException(ErrorCode.INVALID_REQUEST,
+                    "Email address is invalid");
+            case "RESET_PASSWORD_EXCEED_LIMIT" -> new BadRequestException(ErrorCode.TOO_MANY_REQUESTS,
+                    "Too many password reset requests. Please try again later");
+            default -> fromRestError(e);
+        };
+    }
+
     /** Maps a REST error body ({"error":{"message":"CODE : detail"}}) to an application exception. */
     RuntimeException fromRestError(RestClientResponseException e) {
         String code = parse(e.getResponseBodyAsString()).code();

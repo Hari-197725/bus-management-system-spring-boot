@@ -1,12 +1,15 @@
 package com.project.bus_reservation.auth.controller;
 
 import com.project.bus_reservation.auth.dto.request.CustomTokenLoginRequest;
+import com.project.bus_reservation.auth.dto.request.ForgotPasswordRequest;
 import com.project.bus_reservation.auth.dto.request.LoginRequest;
 import com.project.bus_reservation.auth.dto.request.RefreshTokenRequest;
 import com.project.bus_reservation.auth.dto.request.SignUpRequest;
 import com.project.bus_reservation.auth.dto.response.AuthStatusResponse;
 import com.project.bus_reservation.auth.dto.response.AuthTokenResponse;
 import com.project.bus_reservation.auth.dto.response.CurrentUserResponse;
+import com.project.bus_reservation.auth.dto.response.CustomTokenResponse;
+import com.project.bus_reservation.auth.dto.response.ForgotPasswordResponse;
 import com.project.bus_reservation.auth.dto.response.RevokeTokensResponse;
 import com.project.bus_reservation.auth.dto.response.VerificationEmailResponse;
 import com.project.bus_reservation.config.security.CurrentUser;
@@ -56,6 +59,9 @@ import org.springframework.web.bind.annotation.RestController;
 })
 public class AuthController {
 
+    /** Firebase custom tokens always expire 1 hour after they are minted. */
+    private static final long CUSTOM_TOKEN_TTL_SECONDS = 3600;
+
     private final FBUserManagement fbUserManagement;
 
     @Operation(summary = "Sign up with email and password",
@@ -86,6 +92,18 @@ public class AuthController {
     public ResponseEntity<AuthTokenResponse> loginWithCustomToken(@Valid @RequestBody CustomTokenLoginRequest request) {
         return ResponseEntity.ok(toTokenResponse(
                 fbUserManagement.signInWithCustomToken(request.getCustomToken())));
+    }
+
+    @Operation(summary = "Send a password reset email",
+            description = "Public. Emails a password reset link using the Firebase email template; the link opens a page where the user sets a new password. "
+                    + "The response is the same whether or not the email is registered, so it cannot be used to discover accounts. "
+                    + "Existing sessions stay signed in until their tokens expire or are revoked.")
+    @ApiResponse(responseCode = "202", description = "Request accepted", content = @Content(mediaType = "application/json", schema = @Schema(implementation = ForgotPasswordResponse.class)))
+    @PostMapping("/forgot-password")
+    public ResponseEntity<ForgotPasswordResponse> forgotPassword(@Valid @RequestBody ForgotPasswordRequest request) {
+        fbUserManagement.sendPasswordResetEmail(request.getEmail());
+        return ResponseEntity.status(HttpStatus.ACCEPTED).body(new ForgotPasswordResponse(
+                "If an account exists for this email, a password reset link has been sent."));
     }
 
     @Operation(summary = "Refresh the ID token",
@@ -153,6 +171,19 @@ public class AuthController {
             @Parameter(description = "Firebase user ID") @PathVariable String uid) {
         long validAfter = fbUserManagement.revokeRefreshToken(uid);
         return ResponseEntity.ok(new RevokeTokensResponse(uid, validAfter));
+    }
+
+    @Operation(summary = "Mint a custom token for a user",
+            description = "Admin only. Returns a Firebase custom token for the given existing user, valid for 1 hour. "
+                    + "Exchange it at POST /api/v1/auth/login/custom-token to get that user's ID token. "
+                    + "Anyone holding the token can sign in as that user, so treat it like a password.")
+    @ApiResponse(responseCode = "200", description = "Custom token minted", content = @Content(mediaType = "application/json", schema = @Schema(implementation = CustomTokenResponse.class)))
+    @ApiResponse(responseCode = "404", description = "Not Found - No Firebase user with this id", content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class)))
+    @PostMapping("/users/{uid}/custom-token")
+    public ResponseEntity<CustomTokenResponse> createCustomToken(
+            @Parameter(description = "Firebase user ID") @PathVariable String uid) {
+        String customToken = fbUserManagement.generateCustomToken(uid);
+        return ResponseEntity.ok(new CustomTokenResponse(uid, customToken, CUSTOM_TOKEN_TTL_SECONDS));
     }
 
     private static AuthTokenResponse toTokenResponse(FirebaseSession session) {
