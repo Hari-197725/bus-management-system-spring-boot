@@ -8,7 +8,6 @@ import org.springframework.stereotype.Component;
 /**
  * Reusable admin guard.
  * Checks if the currently authenticated Firebase user is the admin.
- * Used by OperatorController, BusController, RouteController.
  */
 @Component
 public class AdminGuard {
