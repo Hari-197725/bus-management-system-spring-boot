@@ -19,22 +19,14 @@ import java.util.List;
 public class Bus {
     @DocumentId
     private String id;
-
     private Integer busNumber;
-
     private String busName;
-
     private BusType busType;
-
     private Integer totalSeats;
-
     private BusStatus status;
-
     private Timestamp createdAt = Timestamp.now();
     private Timestamp modifiedAt = Timestamp.now();
-
     private String operatorId;
     private String routeId;
-
     private List<Seat> seats = new ArrayList<>();
 }

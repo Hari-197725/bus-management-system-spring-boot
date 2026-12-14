@@ -13,17 +13,11 @@ import lombok.*;
 public class Route {
     @DocumentId
     private String id;
-
     private String source;
-
     private String destination;
-
     private double distance;
-
     private Integer estimatedDuration;
-
     private Timestamp createdAt = Timestamp.now();
     private Timestamp modifiedAt = Timestamp.now();
-
     private String operatorId;
 }

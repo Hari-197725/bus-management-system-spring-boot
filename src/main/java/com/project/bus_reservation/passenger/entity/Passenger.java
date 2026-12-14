@@ -16,12 +16,8 @@ import lombok.Setter;
 public class Passenger {
     @DocumentId
     private String id;
-
     private Integer age;
-
     private Gender gender;
-
     private String name;
-
     private String userId;
 }

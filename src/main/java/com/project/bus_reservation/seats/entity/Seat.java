@@ -14,15 +14,10 @@ import lombok.*;
 public class Seat {
     @DocumentId
     private String id;
-
     private String seatId;
-
     private Integer seatNumber;
-
     private SeatType seatType;
-
     private SeatStatus seatStatus;
-
     private String busId;
 
     public void markAsBooked() {

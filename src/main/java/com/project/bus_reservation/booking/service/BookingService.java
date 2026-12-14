@@ -6,8 +6,10 @@ import com.project.bus_reservation.booking.entity.Booking;
 import com.project.bus_reservation.booking.mapper.BookingMapper;
 import com.project.bus_reservation.booking.projection.BookingProjection;
 import com.project.bus_reservation.booking.repository.BookingRepository;
+import com.project.bus_reservation.bookingdetail.entity.BookingDetail;
 import com.project.bus_reservation.bus.entity.Bus;
 import com.project.bus_reservation.bus.repository.BusRepository;
+import com.project.bus_reservation.bustrip.entity.BusTrip;
 import com.project.bus_reservation.exception.custom.BadRequestException;
 import com.project.bus_reservation.exception.custom.NotFoundException;
 import com.project.bus_reservation.exception.enums.ErrorCode;
@@ -70,16 +72,10 @@ public class BookingService {
         }
 
         Route route = routeRepository.findById(bus.getRouteId()).block();
+        Booking booking = BookingMapper.toBookingEntity(user, bookingCreateRequest);
+        BusTrip busTrip = BookingMapper.toBusTripEntity(booking, bus, route);
 
-        // Resolve operator name
-        String operatorName = null;
-        if (bus.getOperatorId() != null) {
-            Operator op = operatorRepository.findById(bus.getOperatorId()).block();
-            if (op != null) operatorName = op.getOperatorName();
-        }
-
-        List<Passenger> passengers = new ArrayList<>();
-        List<Seat> seats = new ArrayList<>();
+        List<BookingDetail> bookingDetails = new ArrayList<>();
 
         for (BookingCreateRequest.PassengerBookingRequest passengerReq : passengerList) {
             Passenger passenger = passengerRepository.findById(passengerReq.getPassengerId()).block();
@@ -90,16 +86,19 @@ public class BookingService {
 
             Seat seat = null;
             if (bus.getSeats() != null) {
-                for (Seat s : bus.getSeats()) {
-                    String sId = s.getSeatId() != null ? s.getSeatId() : s.getId();
+                for (Seat seat1 : bus.getSeats()) {
+                    String sId = seat1.getSeatId() != null ? seat1.getSeatId() : seat1.getId();
                     if (sId != null && sId.equals(passengerReq.getSeatId())) {
-                        seat = s;
+                        seat = seat1;
                         break;
                     }
                 }
             }
             if (seat == null) {
-                seat = seatRepository.findById(passengerReq.getSeatId()).block();
+                Seat foundSeat = seatRepository.findById(passengerReq.getSeatId()).block();
+                if (foundSeat != null && (foundSeat.getBusId() == null || bus.getId().equals(foundSeat.getBusId()))) {
+                    seat = foundSeat;
+                }
             }
 
             if (seat == null) {
@@ -117,14 +116,12 @@ public class BookingService {
             }
             seatRepository.save(seat).block();
 
-            passengers.add(passenger);
-            seats.add(seat);
+            BookingDetail detail = BookingMapper.toBookingDetailsEntity(booking, passenger, seat);
+            bookingDetails.add(detail);
         }
 
         busRepository.save(bus).block();
-
-        // Build booking with only the fields needed for BookingResponse
-        Booking booking = BookingMapper.toBookingEntity(user, bookingCreateRequest, bus, route, operatorName, passengers, seats);
+        BookingMapper.buildCompleteBooking(booking, busTrip, bookingDetails);
         bookingRepository.save(booking).block();
     }
 
@@ -143,8 +140,15 @@ public class BookingService {
 
         if (allBookings != null) {
             for (Booking b : allBookings) {
-                if (b.getUserId() != null && userId.equals(b.getUserId())) {
-                    projections.addAll(BookingMapper.toBookingProjections(b));
+                boolean matches = (b.getUserId() != null && userId.equals(b.getUserId()))
+                        || (b.getUser() != null && userId.equals(b.getUser().getId()));
+                if (matches) {
+                    String opName = null;
+                    if (b.getBusTrip() != null && b.getBusTrip().getBus() != null && b.getBusTrip().getBus().getOperatorId() != null) {
+                        Operator op = operatorRepository.findById(b.getBusTrip().getBus().getOperatorId()).block();
+                        if (op != null) opName = op.getOperatorName();
+                    }
+                    projections.addAll(BookingMapper.toBookingProjections(b, opName));
                 }
             }
         }
@@ -170,11 +174,21 @@ public class BookingService {
         }
 
         Booking booking = bookingRepository.findById(bookingId).block();
-        if (booking == null || booking.getUserId() == null || !userId.equals(booking.getUserId())) {
+        boolean matches = booking != null && (
+                (booking.getUserId() != null && userId.equals(booking.getUserId()))
+                || (booking.getUser() != null && userId.equals(booking.getUser().getId()))
+        );
+        if (!matches) {
             throw new NotFoundException(ErrorCode.BOOKING_NOT_FOUND, "Booking not found with id: " + bookingId);
         }
 
-        List<BookingProjection> projections = BookingMapper.toBookingProjections(booking);
+        String opName = null;
+        if (booking.getBusTrip() != null && booking.getBusTrip().getBus() != null && booking.getBusTrip().getBus().getOperatorId() != null) {
+            Operator op = operatorRepository.findById(booking.getBusTrip().getBus().getOperatorId()).block();
+            if (op != null) opName = op.getOperatorName();
+        }
+
+        List<BookingProjection> projections = BookingMapper.toBookingProjections(booking, opName);
         return BookingMapper.toBookingResponse(projections);
     }
 }
